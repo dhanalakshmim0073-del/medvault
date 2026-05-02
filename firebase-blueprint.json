@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Base user profile for both patients and doctors",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["patient", "doctor"] },
+        "onboarded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "name", "role"]
+    },
+    "PatientProfile": {
+      "title": "Patient Profile",
+      "description": "Specific health information for patients",
+      "type": "object",
+      "properties": {
+        "age": { "type": "number" },
+        "gender": { "type": "string" },
+        "bloodGroup": { "type": "string" },
+        "address": { "type": "string" },
+        "sharingEnabled": { "type": "boolean" }
+      },
+      "required": ["age", "gender", "bloodGroup", "address"]
+    },
+    "DoctorProfile": {
+      "title": "Doctor Profile",
+      "description": "Specific information for doctors",
+      "type": "object",
+      "properties": {
+        "degree": { "type": "string" },
+        "address": { "type": "string" }
+      },
+      "required": ["degree", "address"]
+    },
+    "MedicalRecord": {
+      "title": "Medical Record",
+      "description": "Prescription or lab report uploaded by patient",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "patientId": { "type": "string" },
+        "fileURL": { "type": "string" },
+        "type": { "type": "string", "enum": ["prescription", "report"] },
+        "fileName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "patientId", "fileURL", "type", "createdAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Health reminders like medication or follow-ups",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "time": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "time"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile document"
+    },
+    "/records/{recordId}": {
+      "schema": "MedicalRecord",
+      "description": "Medical record document"
+    },
+    "/reminders/{reminderId}": {
+      "schema": "Reminder",
+      "description": "Patient reminders"
+    }
+  }
+}

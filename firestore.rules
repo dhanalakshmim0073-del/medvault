@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'email', 'name', 'role', 'onboarded', 'createdAt']) &&
+             data.id == request.auth.uid &&
+             data.email is string &&
+             data.name is string && data.name.size() <= 100 &&
+             data.role in ['patient', 'doctor'] &&
+             data.onboarded is bool &&
+             data.createdAt == request.time;
+    }
+
+    function isValidRecord(data) {
+      return data.keys().hasAll(['id', 'patientId', 'fileURL', 'type', 'fileName', 'createdAt']) &&
+             data.id is string &&
+             data.patientId == request.auth.uid &&
+             data.fileURL is string &&
+             data.type in ['prescription', 'report'] &&
+             data.fileName is string &&
+             data.createdAt == request.time;
+    }
+
+    function isValidReminder(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'time', 'completed', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() <= 200 &&
+             data.time is string &&
+             data.completed is bool &&
+             data.createdAt == request.time;
+    }
+
+    // Collection: Users
+    match /users/{userId} {
+      allow get: if isSignedIn(); // Any signed-in user can view basic profile (needed for doctor patient view)
+      allow list: if isSignedIn(); // Needed for searching/listing users if needed, though we prefer doc access
+      
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      
+      allow update: if isOwner(userId) && (
+        // Action: Complete Onboarding
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['onboarded', 'age', 'gender', 'bloodGroup', 'address', 'degree', 'sharingEnabled'])) &&
+        request.resource.data.onboarded == true
+      );
+    }
+
+    // Collection: Medical Records
+    match /records/{recordId} {
+      function patientAllowsSharing(patientId) {
+        return get(/databases/$(database)/documents/users/$(patientId)).data.sharingEnabled == true;
+      }
+
+      allow get, list: if isSignedIn() && (
+        isOwner(resource.data.patientId) || 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor' && patientAllowsSharing(resource.data.patientId))
+      );
+
+      allow create: if isSignedIn() && isOwner(request.resource.data.patientId) && isValidRecord(request.resource.data);
+      allow delete: if isSignedIn() && isOwner(resource.data.patientId);
+    }
+
+    // Collection: Reminders
+    match /reminders/{reminderId} {
+      allow read, delete: if isSignedIn() && isOwner(resource.data.userId);
+      allow create: if isSignedIn() && isOwner(request.resource.data.userId) && isValidReminder(request.resource.data);
+      allow update: if isSignedIn() && isOwner(resource.data.userId) && 
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed']);
+    }
+  }
+}

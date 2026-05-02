@@ -1,0 +1,6 @@
+{
+  "name": "MedVault",
+  "description": "A portable digital health record system for patients and doctors, featuring secure record storage, QR-based sharing, and a medical timeline.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": []
+}
